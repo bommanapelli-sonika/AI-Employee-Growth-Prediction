@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Employee Growth Model - Unified SEM</title>
+    
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://d3js.org/d3.v5.min.js"></script>
+    <script src="https://unpkg.com/@hpcc-js/wasm@0.3.11/dist/index.min.js"></script>
+    <script src="https://unpkg.com/d3-graphviz@3.0.5/build/d3-graphviz.js"></script>
+    
+    <style>
+        body { background-color: #f8f9fa; }
+        #graph { min-height: 500px; width: 100%; background: white; border-radius: 8px; border: 1px solid #ddd; }
+        .card { border: none; border-radius: 12px; }
+    </style>
+</head>
+<body>
+
+<div class="container py-5">
+    <div class="text-center mb-5">
+        <h1 class="display-5 fw-bold">AI-Supported Staff Development</h1>
+        <p class="lead text-muted">Unified SEM Analysis & Prediction</p>
+    </div>
+
+    <ul class="nav nav-pills mb-4 justify-content-center" id="pills-tab" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#pills-manual">Manual Prediction</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#pills-upload">Statistical CSV Upload</button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <div class="tab-pane fade show active" id="pills-manual">
+            <div class="row">
+                <div class="col-lg-4">
+                    <div class="card p-4 shadow-sm">
+                        <h5>Factors</h5>
+                        <label class="form-label d-flex justify-content-between mt-2">Support <span id="val-support" class="badge bg-primary">5</span></label>
+                        <input type="range" class="form-range" id="support" min="1" max="10" value="5" oninput="updateVal('support')">
+                        
+                        <label class="form-label d-flex justify-content-between mt-2">Efficacy <span id="val-efficacy" class="badge bg-primary">5</span></label>
+                        <input type="range" class="form-range" id="efficacy" min="1" max="10" value="5" oninput="updateVal('efficacy')">
+                        
+                        <label class="form-label d-flex justify-content-between mt-2">Relevance <span id="val-relevance" class="badge bg-primary">5</span></label>
+                        <input type="range" class="form-range" id="relevance" min="1" max="10" value="5" oninput="updateVal('relevance')">
+                        
+                        <button onclick="runManualAnalysis()" class="btn btn-primary w-100 mt-4">Predict Growth</button>
+                    </div>
+                </div>
+                <div class="col-lg-8">
+                    <div class="card p-3 shadow-sm">
+                        <canvas id="growthChart" height="250"></canvas>
+                        <div id="resultOutput" class="mt-3 h5 text-center text-primary"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="pills-upload">
+            <div class="card p-4 shadow-sm">
+                <h5>SEM Structural Model</h5>
+                <div class="input-group mb-3">
+                    <input type="file" class="form-control" id="csvFile">
+                    <button class="btn btn-success" onclick="uploadAndVisualize()">Analyze CSV</button>
+                </div>
+                <div id="graph" class="d-flex align-items-center justify-content-center">
+                    <p id="graph-placeholder" class="text-muted">Diagram will generate here...</p>
+                </div>
+
+                <div id="fit-indices-card" class="mt-4 p-3 border-top d-none">
+                    <h6 class="text-muted mb-3 text-center">Model Fit Validation</h6>
+                    <div class="row text-center">
+                        <div class="col-3"><strong>CFI</strong><br><span id="cfi-val">-</span></div>
+                        <div class="col-3"><strong>TLI</strong><br><span id="tli-val">-</span></div>
+                        <div class="col-3"><strong>RMSEA</strong><br><span id="rmsea-val">-</span></div>
+                        <div class="col-3"><strong>SRMR</strong><br><span id="srmr-val">-</span></div>
+                    </div>
+                    <div class="mt-3 small text-center" id="fit-message"></div>
+                </div>
+            </div>
+        </div>
+        <div class="tab-pane fade" id="pills-upload">
+    <div class="card p-4 shadow-sm">
+        <h5>SEM Structural Model</h5>
+        <div class="input-group mb-3">
+            <input type="file" class="form-control" id="csvFile">
+            <button class="btn btn-success" onclick="uploadAndVisualize()">Analyze CSV</button>
+        </div>
+        
+        <div id="graph" class="border">
+            <p id="graph-placeholder" class="text-muted p-5 text-center">Diagram will generate here...</p>
+        </div>
+
+        <div id="post-upload-chart" class="mt-4 d-none">
+            <hr>
+            <h6 class="text-center text-muted">Aggregated Results from CSV</h6>
+            <canvas id="csvSummaryChart" height="150"></canvas>
+        </div>
+
+        <div id="fit-indices-card" class="mt-4 p-3 bg-light rounded d-none">
+            </div>
+    </div>
+</div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+function updateVal(id) { document.getElementById(`val-${id}`).innerText = document.getElementById(id).value; }
+
+let chart;
+async function runManualAnalysis() {
+    const payload = {
+        support: document.getElementById('support').value,
+        efficacy: document.getElementById('efficacy').value,
+        relevance: document.getElementById('relevance').value
+    };
+    const response = await fetch('/analyze', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+    });
+    const result = await response.json();
+    document.getElementById('resultOutput').innerText = `Predicted Growth: ${result.growth_score}`;
+    updateChart(result.intention_score, result.growth_score);
+}
+
+function updateChart(i, g) {
+    const ctx = document.getElementById('growthChart').getContext('2d');
+    if(chart) chart.destroy();
+    chart = new Chart(ctx, {
+        type: 'bar', data: {
+            labels: ['Intention', 'Growth'],
+            datasets: [{ label: 'Score', data: [i, g], backgroundColor: ['#4e73df', '#1cc88a'] }]
+        },
+        options: { indexAxis: 'y', scales: { x: { beginAtZero: true, max: 10 } } }
+    });
+}
+
+/** * FIXED: FUNCTION 2: CSV UPLOAD & SEM DIAGRAM */
+async function uploadAndVisualize() {
+    const fileField = document.getElementById('csvFile');
+    if (!fileField.files[0]) { alert("Select a CSV file."); return; }
+
+    let formData = new FormData();
+    formData.append('file', fileField.files[0]);
+    document.getElementById('graph-placeholder').innerText = "Calculating SEM...";
+
+    try {
+        // 1. Send data to Flask
+        const response = await fetch('/upload-data', { method: 'POST', body: formData });
+        const data = await response.json();
+        
+        if (data.error) throw new Error(data.error);
+
+        // 2. Clear placeholder and render Graph
+        if(document.getElementById('graph-placeholder')) document.getElementById('graph-placeholder').remove();
+        const graphDiv = d3.select("#graph");
+        graphDiv.selectAll("*").remove(); 
+        
+        graphDiv.graphviz()
+            .width(document.getElementById('graph').offsetWidth - 20)
+            .height(480)
+            .fit(true)
+            .renderDot(data.dot_string);
+
+        // 3. Populate Fit Indices (Moved inside success block)
+        document.getElementById('fit-indices-card').classList.remove('d-none');
+        document.getElementById('cfi-val').innerText = data.fit_indices.CFI;
+        document.getElementById('tli-val').innerText = data.fit_indices.TLI;
+        document.getElementById('rmsea-val').innerText = data.fit_indices.RMSEA;
+        document.getElementById('srmr-val').innerText = data.fit_indices.SRMR;
+
+        const msg = document.getElementById('fit-message');
+        if (data.fit_indices.CFI > 0.90) {
+            msg.innerHTML = '<span class="text-success">✔ Model Validated</span>';
+        } else {
+            msg.innerHTML = '<span class="text-warning">⚠ Low Model Fit</span>';
+        }
+
+    } catch (e) {
+        alert("Error: " + e.message);
+        console.error(e);
+    }
+}
+</script>
+</body>
+</html>
