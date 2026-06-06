@@ -12,6 +12,9 @@ This project combines Artificial Intelligence, Data Analytics, and Structural Eq
 * Organizational Relevance
 
 The application provides predictive insights and statistical model validation through SEM analysis.
+## 🚀 Live Demo
+
+🔗 https://bommanapelli-sonika.github.io/AI-Employee-Growth-Prediction/
 
 ## ✨ Features
 
